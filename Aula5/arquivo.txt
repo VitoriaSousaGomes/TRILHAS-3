@@ -1,0 +1,174 @@
+## AULA 5
+
+nessa aula ensinou baixas as bibliotecas
+
+qrcode[pill]
+Pillow
+django
+
+comandos usados =
+pip install -r requirements.txt
+django-admin startproject config
+python .\manage.py startapp tarefas   
+python.exe -m pip install --upgrade pip
+python .\manage.py migrate  
+python ./manage.py runserver
+
+na pasta tarefas - arquivo apps.py
+
+from django.apps import AppConfig
+
+class TarefasConfig(AppConfig):
+    name = 'tarefas'
+
+
+também configurou na pasta config no arquivo settings.py
+adicionar a pasta tarefas
+
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'tarefas',
+]
+
+tammbem copiou o arquivo dentro de config chamado urls.py
+para dentro de tarefas:
+
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("ola/", views.ola)
+]
+
+e no config urls.py
+
+from django.contrib import admin
+from django.urls import path, include
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path("api/", include("tarefas.urls"))
+]
+
+## AULA 6
+leu esse site "https://www.devmedia.com.br/servicos-restful-verbos-http/37103"
+ensinou a instalar o djangorestframework
+
+criamos outro app
+python .\manage.py startapp livros  
+
+adicionamos = 'rest_framework','livros',
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'tarefas',
+    'rest_framework',
+    'livros',
+]
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path("api/", include("livros.urls"))
+]
+
+criamos um model em models.py dentro de livros (onde colocamos os dados)
+
+from django.db import models
+
+class Livro(models.Model): 
+    titulo = models.CharField(max_length=150)
+    autor = models.CharField(max_length=150)
+    editora = models.CharField(max_length=150)
+    paginas = models.PositiveIntegerField(default=1)
+    lido = models.BooleanField(default=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.titulo} - {self.autor}"
+
+
+criamos uma pasta dentro de livros chamada serializers.py
+
+from rest_framework import serializers
+
+from .models import Livro
+
+class LivroSerializers(serializers.ModelSerializer):
+    class Meta:
+        model = Livro
+        fields = ["id", "titulo", "autor", "editora", "paginas", "lido", "criado_em"]
+        read_only_fields = ["id", "criado_em"] 
+
+
+        def validate_paginas(self, value):
+            if value < 1:
+                raise serializers.ValidationError("O livro precis ter pelo menos uma pagina!")
+            return value
+
+em views
+from django.shortcuts import get_list_or_404
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from .models import Livro
+from .serializers import LivroSerializers
+
+
+@api_view(["GET", "POST"])
+def livro_lista(request):
+    #GET
+    if request.method == "GET":
+        livro = Livro.objects.all()
+        autor = request.query_params.get("autor")
+        if autor:
+            livros = livros.filter(autor_icontains=autor)
+        return Response(LivroSerializers(livros,many=True).data)
+
+    #POST
+    serializers = LivroSerializers(data=request.data)
+    serializers.is_valid(raise_exception=True)
+    serializers.save()
+    return Response(serializers.data, status=status.HTTP_201_CREATED)
+
+urls.py em livros
+
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path("livros/", views.livro_lista)
+]
+
+ai comando =  python .\manage.py makemigrations
+depois =  python .\manage.py migrate
+
+fizemos testes no postman com POST e depois GET
+{
+    "titulo": "Dom Casmurro",
+    "autor": "Machado de Assis",
+    "editora": "Principis",
+    "paginas": 400
+}
+o resultado foi:
+{
+    "id": 1,
+    "titulo": "Dom Casmurro",
+    "autor": "Machado de Assis",
+    "editora": "Principis",
+    "paginas": 400,
+    "lido": false,
+    "criado_em": "2026-12-25T02:52:35.291243Z"
+}
